@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>حارسة النجوم — لعبة المغامرات</title>
+<link href="https://fonts.googleapis.com/css2?family=Marhey:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --night:#150b2e; --gold:#ffd98a; --rose:#ff9ec4; --lilac:#b9a7e8; --teal:#7ee8d4;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:var(--night);font-family:'IBM Plex Sans Arabic',sans-serif;color:#fff;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #game{display:block;width:100vw;height:100vh}
+
+  /* ===== HUD ===== */
+  #hud{position:fixed;top:0;left:0;right:0;display:none;justify-content:space-between;align-items:flex-start;
+    padding:14px 18px;pointer-events:none;z-index:5}
+  .hud-box{background:rgba(21,11,46,.65);border:1px solid rgba(185,167,232,.3);border-radius:14px;
+    padding:8px 14px;backdrop-filter:blur(4px);font-size:1rem;display:flex;gap:14px;align-items:center}
+  #hearts{letter-spacing:2px;font-size:1.1rem}
+  #levelName{color:var(--teal);font-size:.85rem}
+  #btnPause{pointer-events:auto;background:rgba(21,11,46,.65);border:1px solid rgba(185,167,232,.3);
+    border-radius:12px;color:#fff;font-size:1.1rem;width:42px;height:42px;cursor:pointer}
+
+  /* ===== Overlays ===== */
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10;
+    background:radial-gradient(ellipse at 50% 30%, rgba(59,38,112,.92), rgba(18,10,38,.97));backdrop-filter:blur(6px)}
+  .overlay.show{display:flex}
+  .panel{text-align:center;max-width:520px;padding:30px;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+  h1{font-family:'Marhey',cursive;font-size:clamp(2.4rem,8vw,4rem);line-height:1.25;
+    background:linear-gradient(180deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--lilac);margin:10px 0 26px;font-weight:300;line-height:1.9}
+  .big-emoji{font-size:4rem;display:block;margin-bottom:8px;animation:float 3.5s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-10px)}}
+  .btn{font-family:'Marhey',cursive;font-size:1.35rem;padding:14px 44px;border:none;border-radius:18px;cursor:pointer;
+    color:#2a1450;background:linear-gradient(135deg,var(--gold),var(--rose));
+    box-shadow:0 10px 28px rgba(255,158,196,.35);transition:transform .15s}
+  .btn:active{transform:scale(.95)}
+  .btn.ghost{background:transparent;color:var(--lilac);border:1px solid rgba(185,167,232,.4);box-shadow:none;
+    font-size:1.05rem;margin-top:12px}
+  .stats{display:flex;gap:14px;justify-content:center;margin:18px 0 24px;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.07);border:1px solid rgba(185,167,232,.25);border-radius:14px;padding:12px 20px;min-width:100px}
+  .stat b{display:block;font-size:1.5rem;color:var(--gold);font-family:'Marhey',cursive}
+  .stat span{font-size:.8rem;color:var(--lilac)}
+  .controls-hint{margin-top:24px;font-size:.85rem;color:rgba(185,167,232,.75);line-height:2}
+  kbd{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:2px 9px;font-family:inherit}
+
+  /* ===== Touch controls ===== */
+  #touch{position:fixed;bottom:0;left:0;right:0;display:none;justify-content:space-between;align-items:flex-end;
+    padding:0 26px 30px;z-index:6;pointer-events:none}
+  .tbtn{width:88px;height:88px;border-radius:50%;border:2px solid rgba(255,158,196,.5);
+    background:rgba(255,158,196,.22);backdrop-filter:blur(4px);color:#fff;font-size:1.9rem;
+    pointer-events:auto;display:grid;place-items:center;touch-action:none}
+  .tbtn:active{background:rgba(255,217,138,.3);border-color:var(--gold)}
+  /* عصا التحكم الدائرية */
+  #joy{
+    width:136px;height:136px;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 50% 40%, rgba(59,38,112,.55), rgba(21,11,46,.7));
+    border:2px solid rgba(185,167,232,.45);
+    box-shadow:inset 0 4px 18px rgba(0,0,0,.45), 0 6px 20px rgba(0,0,0,.3);
+    backdrop-filter:blur(4px);
+    pointer-events:auto;touch-action:none;
+  }
+  #joy::before,#joy::after{
+    content:'';position:absolute;top:50%;transform:translateY(-50%);
+    border:solid rgba(185,167,232,.55);border-width:0 3px 3px 0;padding:5px;
+  }
+  #joy::before{left:14px;transform:translateY(-50%) rotate(135deg)}
+  #joy::after{right:14px;transform:translateY(-50%) rotate(-45deg)}
+  #joyKnob{
+    position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;
+    border-radius:50%;display:grid;place-items:center;font-size:1.5rem;color:#2a1450;
+    background:linear-gradient(135deg,var(--gold),var(--rose));
+    box-shadow:0 4px 14px rgba(255,158,196,.5), inset 0 -3px 6px rgba(0,0,0,.15);
+    transition:transform .08s;will-change:transform;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-box">
+    <span id="hearts">💜💜💜</span>
+    <span>⭐ <b id="starCount">0</b>/<b id="starTotal">0</b></span>
+    <span>💎 <b id="gemCount">0</b></span>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div class="hud-box"><span id="levelName"></span></div>
+    <button id="btnPause">⏸</button>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="joy">
+    <div id="joyKnob">✦</div>
+  </div>
+  <button class="tbtn" id="btnJump">⬆</button>
+</div>
+
+<!-- القائمة الرئيسية -->
+<div class="overlay show" id="menuOverlay">
+  <div class="panel">
+    <span class="big-emoji">🌙</span>
+    <h1>✦ حارسة النجوم ✦</h1>
+    <p class="sub">النجوم سقطت من السماء وتبعثرت في ثلاثة عوالم سحرية…<br>اقفزي، اجمعي النجوم، واحذري من ظلال الليل!</p>
+    <button class="btn" onclick="Game.start()">العب ✨</button>
+    <p class="controls-hint">
+      🖥️ الأسهم <kbd>→</kbd><kbd>←</kbd> للحركة و <kbd>مسافة</kbd> للقفز (قفزة مزدوجة بالهواء!)<br>
+      📱 على الجوال: اسحبي القرص الدائري للحركة وزر ⬆ للقفز
+    </p>
+  </div>
+</div>
+
+<!-- بداية مرحلة -->
+<div class="overlay" id="levelOverlay">
+  <div class="panel">
+    <span class="big-emoji" id="lvEmoji">🌲</span>
+    <h1 id="lvTitle" style="font-size:2.2rem"></h1>
+    <p class="sub" id="lvDesc"></p>
+    <button class="btn" onclick="Game.beginLevel()">انطلقي! 🚀</button>
+  </div>
+</div>
+
+<!-- إنهاء مرحلة -->
+<div class="overlay" id="clearOverlay">
+  <div class="panel">
+    <span class="big-emoji">🎉</span>
+    <h1 style="font-size:2.2rem">أنهيتِ المرحلة!</h1>
+    <div class="stats">
+      <div class="stat"><b id="clearStars">0</b><span>نجوم</span></div>
+      <div class="stat"><b id="clearGems">0</b><span>جواهر</span></div>
+      <div class="stat"><b id="clearRank">★★★</b><span>التقييم</span></div>
+    </div>
+    <button class="btn" onclick="Game.nextLevel()">المرحلة التالية ⬅</button>
+  </div>
+</div>
+
+<!-- خسارة -->
+<div class="overlay" id="overOverlay">
+  <div class="panel">
+    <span class="big-emoji">🌑</span>
+    <h1 style="font-size:2.2rem">أمسكتك الظلال…</h1>
+    <p class="sub">لا تستسلمي! كل حارسة عظيمة سقطت قبل أن تتعلم الطيران 💜</p>
+    <button class="btn" onclick="Game.retry()">حاولي من جديد 🔄</button>
+    <br><button class="btn ghost" onclick="Game.toMenu()">القائمة الرئيسية</button>
+  </div>
+</div>
+
+<!-- الفوز الكامل -->
+<div class="overlay" id="winOverlay">
+  <div class="panel">
+    <span class="big-emoji">👑</span>
+    <h1 style="font-size:2.4rem">الحارسة الأسطورية!</h1>
+    <p class="sub">أعدتِ النور للسماء كلها! القمر رسم اسمك بين النجوم إلى الأبد ✨</p>
+    <div class="stats">
+      <div class="stat"><b id="winStars">0</b><span>مجموع النجوم</span></div>
+      <div class="stat"><b id="winGems">0</b><span>مجموع الجواهر</span></div>
+    </div>
+    <button class="btn" onclick="Game.toMenu()">العب من جديد 🔄</button>
+  </div>
+</div>
+
+<!-- إيقاف مؤقت -->
+<div class="overlay" id="pauseOverlay">
+  <div class="panel">
+    <span class="big-emoji">⏸</span>
+    <h1 style="font-size:2rem">استراحة حارسة</h1>
+    <button class="btn" onclick="Game.resume()">كمّلي ▶</button>
+    <br><button class="btn ghost" onclick="Game.toMenu()">القائمة الرئيسية</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================
+   حارسة النجوم — لعبة بلاتفورمر ثنائية الأبعاد
+   ========================================================= */
+const cv = document.getElementById('game');
+const cx = cv.getContext('2d');
+let W=innerWidth, H=innerHeight, DPR=Math.min(devicePixelRatio||1,2);
+function resize(){
+  W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR;
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  cx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener('resize',resize); resize();
+
+/* ---------- الصوت (WebAudio) ---------- */
+const AudioFX = {
+  ctx:null,
+  init(){ if(!this.ctx) this.ctx = new (window.AudioContext||window.webkitAudioContext)(); },
+  tone(freq,dur=.12,type='sine',vol=.15,slide=0){
+    if(!this.ctx) return;
+    const t=this.ctx.currentTime, o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t);
+    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40,freq+slide),t+dur);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+dur);
+  },
+  jump(){ this.tone(300,.18,'square',.08,300) },
+  star(){ this.tone(880,.12,'sine',.14); setTimeout(()=>this.tone(1320,.18,'sine',.12),90) },
+  gem(){ this.tone(1100,.09,'triangle',.12) },
+  hurt(){ this.tone(220,.25,'sawtooth',.12,-120) },
+  stomp(){ this.tone(160,.15,'square',.14,-80) },
+  win(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.tone(f,.22,'sine',.13),i*140)) },
+};
+
+/* ---------- المراحل ----------
+   # أرض  = بلاطة   S نجمة   G جوهرة   E عدو   P البداية
+   F بوابة النهاية   ^ أشواك   B بلاطة طائرة
+------------------------------------------------ */
+const LEVELS=[
+{
+  name:'غابة الهمس', emoji:'🌲',
+  desc:'أشجار الغابة تحرس نجومها… اجمعيها كلها ولا تلمسي ظلال الليل!',
+  sky:['#1c2f4a','#14213a'], hill:'#1d4034', ground:'#2c5f47', groundTop:'#63d6a3',
+  map:[
+'                                                                  ',
+'                                                                  ',
+'          G                            G                          ',
+'                    S                             S               ',
+'        BBB                 BB       BBB                          ',
+'                 BBB              G          BB        S      F   ',
+'   S                       BBB          E                BBB      ',
+'  BBB      E          S              BBBBB      E              ## ',
+'          ####      BBB                        ####       ##  ####',
+'P                                                                 ',
+'####    ########   ####   ##^^##   ########  ^^  ###  ^^^  ######',
+'####    ########   ####   ######   ########  ##  ###  ###  ######',
+]},
+{
+  name:'كهوف البلّور', emoji:'💎',
+  desc:'كهوف تلمع بالبلورات البنفسجية… لكن الظلال هنا أسرع. انتبهي!',
+  sky:['#2a1b4e','#160c30'], hill:'#3b2670', ground:'#4a2f8a', groundTop:'#b9a7e8',
+  map:[
+'                                                                    ',
+'      G                 S                        G                  ',
+'            BBB                  G                        S         ',
+'   S               BB       BBB       S                             ',
+'  BBB    E              E        BBB      BBB     E           S     ',
+'       #####    BBB   #####            E        #####      BBB   F ',
+'                                     BBBB                        ###',
+'     G      S        ^^        G           ^^^        BB    ##     ',
+'P        BBB       ######    BBB         #######            ##  ###',
+'###   ^^      ##            ##      ##             ^^  ###      ###',
+'###   ##  ##  ##  ########  ##  ##  ##  #########  ##  ###  #######',
+]},
+{
+  name:'مدينة الغيوم', emoji:'☁️',
+  desc:'المرحلة الأخيرة فوق الغيوم! قفزات دقيقة… والنجمة الأخيرة تنتظرك عند القمر.',
+  sky:['#4a3b8a','#241650'], hill:'#5a4a9e', ground:'#7a6ac2', groundTop:'#ffd98a',
+  map:[
+'                                                                      ',
+'                S                   G                 S               ',
+'        G             BBB      S         BBB   E          G          ',
+'    S        BB              BBBB      BB          BB          S   F ',
+'   BBB   E        BBB   E          E                    BBB       ###',
+'        BBBB           BBBB      BBBB       BBB    E                 ',
+'  BB              G                     S        BBBB     BB         ',
+'P         S            ^^^                                      G    ',
+'####    BBB      ############        BBB      ^^^^       BBB    BB   ',
+'####          ^^ ############  ^^^        ############              ',
+'####  ######  ## ############  ###  ####  ############  ####  ######',
+]},
+];
+
+/* ---------- ثوابت الفيزياء ---------- */
+const TILE=52, GRAV=.55, MOVE=.62, FRICT=.85, MAXVX=6.2, JUMP=-12.5;
+
+/* ---------- أدوات ---------- */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- الجزيئات ---------- */
+let particles=[];
+function burst(x,y,color,n=14,spd=4){
+  for(let i=0;i<n;i++){
+    const a=rnd(0,Math.PI*2), s=rnd(1,spd);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,life:1,color,size:rnd(2,5)});
+  }
+}
+function updateParticles(){
+  particles=particles.filter(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.vy+=.12; p.life-=.03;
+    return p.life>0;
+  });
+}
+function drawParticles(camX,camY){
+  particles.forEach(p=>{
+    cx.globalAlpha=p.life;
+    cx.fillStyle=p.color;
+    cx.beginPath(); cx.arc(p.x-camX,p.y-camY,p.size*p.life,0,7); cx.fill();
+  });
+  cx.globalAlpha=1;
+}
+
+/* ---------- خلفية النجوم ---------- */
+const bgStars=Array.from({length:90},()=>({x:Math.random(),y:Math.random()*.75,s:rnd(.5,2),tw:rnd(0,6)}));
+
+/* ========================================================
+   الكيانات
+======================================================== */
+class Player{
+  constructor(x,y){
+    this.x=x; this.y=y; this.w=34; this.h=46;
+    this.vx=0; this.vy=0; this.onGround=false; this.jumps=0;
+    this.face=1; this.inv=0; this.anim=0;
+  }
+  rect(){ return {x:this.x,y:this.y,w:this.w,h:this.h}; }
+  update(keys,level){
+    // محور الحركة: -1 يسار … +1 يمين (كيبورد أو عصا التحكم)
+    let ax = keys.left ? -1 : keys.right ? 1 : (keys.axis||0);
+    if(ax){ this.vx += MOVE*ax; this.face = ax<0?-1:1; }
+    else this.vx*=FRICT;
+    this.vx=clamp(this.vx,-MAXVX,MAXVX);
+    this.vy+=GRAV; if(this.vy>15) this.vy=15;
+
+    // أفقي
+    this.x+=this.vx;
+    this.collide(level,true);
+    // عمودي
+    this.y+=this.vy;
+    this.onGround=false;
+    this.collide(level,false);
+
+    if(this.inv>0) this.inv--;
+    this.anim+=Math.abs(this.vx)*.06;
+  }
+  jump(){
+    if(this.onGround){ this.vy=JUMP; this.jumps=1; AudioFX.jump(); return true; }
+    if(this.jumps<2){ this.vy=JUMP*.92; this.jumps++; AudioFX.jump();
+      burst(this.x+this.w/2,this.y+this.h,'#b9a7e8',8,3); return true; }
+    return false;
+  }
+  collide(level,horiz){
+    const solids=level.solids;
+    const x0=Math.floor(this.x/TILE), x1=Math.floor((this.x+this.w)/TILE);
+    const y0=Math.floor(this.y/TILE), y1=Math.floor((this.y+this.h)/TILE);
+    for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+      if(!solids.has(tx+','+ty)) continue;
+      const bx=tx*TILE, by=ty*TILE;
+      if(horiz){
+        if(this.vx>0) this.x=bx-this.w-.01; else if(this.vx<0) this.x=bx+TILE+.01;
+        this.vx=0;
+      }else{
+        if(this.vy>0){ this.y=by-this.h-.01; this.vy=0; this.onGround=true; this.jumps=0; }
+        else if(this.vy<0){ this.y=by+TILE+.01; this.vy=0; }
+      }
+    }
+  }
+  draw(camX,camY){
+    const x=this.x-camX, y=this.y-camY, f=this.face;
+    if(this.inv>0 && Math.floor(this.inv/4)%2) return; // وميض عند الضرر
+    cx.save();
+    cx.translate(x+this.w/2,y+this.h/2);
+    cx.scale(f,1);
+    const bob=this.onGround?Math.sin(this.anim)*1.5:0;
+
+    // العباءة
+    cx.fillStyle='#8a5fd6';
+    cx.beginPath();
+    cx.moveTo(-6,-10+bob);
+    cx.quadraticCurveTo(-22-(Math.abs(this.vx)*1.5), 4+bob, -14, 22);
+    cx.lineTo(-2,14); cx.closePath(); cx.fill();
+
+    // الفستان
+    const grd=cx.createLinearGradient(0,-8,0,24);
+    grd.addColorStop(0,'#ff9ec4'); grd.addColorStop(1,'#e0619c');
+    cx.fillStyle=grd;
+    cx.beginPath();
+    cx.moveTo(0,-8+bob); cx.lineTo(13,22); cx.lineTo(-13,22); cx.closePath(); cx.fill();
+
+    // الأرجل (تتحرك مع المشي)
+    cx.strokeStyle='#4a2f6e'; cx.lineWidth=4; cx.lineCap='round';
+    const leg=this.onGround?Math.sin(this.anim*2)*5:4;
+    cx.beginPath(); cx.moveTo(-5,20); cx.lineTo(-5+leg,23+2); cx.stroke();
+    cx.beginPath(); cx.moveTo(5,20); cx.lineTo(5-leg,23+2); cx.stroke();
+
+    // الرأس
+    cx.fillStyle='#ffe3c9';
+    cx.beginPath(); cx.arc(0,-16+bob,11,0,7); cx.fill();
+
+    // الشعر
+    cx.fillStyle='#5a3a8e';
+    cx.beginPath(); cx.arc(0,-19+bob,11,Math.PI*.95,Math.PI*2.05); cx.fill();
+    cx.beginPath();
+    cx.moveTo(-10,-18+bob);
+    cx.quadraticCurveTo(-16,-4+bob,-11,8+bob);
+    cx.lineTo(-7,-10+bob); cx.closePath(); cx.fill();
+
+    // العين والابتسامة
+    cx.fillStyle='#2a1450';
+    cx.beginPath(); cx.arc(4,-16+bob,1.8,0,7); cx.fill();
+    cx.strokeStyle='#c96'; cx.lineWidth=1.4;
+    cx.beginPath(); cx.arc(4,-12+bob,3,.2,Math.PI-.6); cx.stroke();
+
+    // تاج النجمة
+    cx.fillStyle='#ffd98a';
+    star5(0,-28+bob,5);
+    cx.restore();
+  }
+}
+
+class Enemy{
+  constructor(x,y){
+    this.x=x; this.y=y; this.w=38; this.h=34;
+    this.vx=rnd(1.2,1.8)*(Math.random()<.5?1:-1);
+    this.t=rnd(0,9); this.dead=false;
+  }
+  update(level){
+    if(this.dead) return;
+    this.t+=.08;
+    this.x+=this.vx;
+    // ارتداد عند الحافة أو الجدار
+    const dir=this.vx>0?1:-1;
+    const ahead=Math.floor((this.x+(dir>0?this.w+2:-2))/TILE);
+    const footY=Math.floor((this.y+this.h+4)/TILE);
+    const bodyY=Math.floor((this.y+this.h/2)/TILE);
+    if(level.solids.has(ahead+','+bodyY) || !level.solids.has(ahead+','+footY)) this.vx*=-1;
+  }
+  rect(){ return {x:this.x+4,y:this.y+4,w:this.w-8,h:this.h-6}; }
+  draw(camX,camY){
+    if(this.dead) return;
+    const x=this.x-camX+this.w/2, y=this.y-camY+this.h/2+Math.sin(this.t)*3;
+    // جسم ظل
+    const g=cx.createRadialGradient(x,y,4,x,y,22);
+    g.addColorStop(0,'#3d2a66'); g.addColorStop(1,'#150b2e');
+    cx.fillStyle=g;
+    cx.beginPath();
+    cx.arc(x,y,17,Math.PI,0);
+    // ذيل متموج
+    for(let i=0;i<=4;i++){
+      const wx=x+17-i*8.5, wy=y+ (i%2? 10:16) + Math.sin(this.t*2+i)*2;
+      cx.lineTo(wx,wy);
+    }
+    cx.closePath(); cx.fill();
+    // عيون متوهجة
+    cx.fillStyle='#ff6b9e';
+    cx.beginPath(); cx.arc(x-6,y-3,3.2,0,7); cx.arc(x+6,y-3,3.2,0,7); cx.fill();
+    cx.fillStyle='#fff';
+    cx.beginPath(); cx.arc(x-5,y-4,1.1,0,7); cx.arc(x+7,y-4,1.1,0,7); cx.fill();
+  }
+}
+
+function star5(x,y,r){
+  cx.beginPath();
+  for(let i=0;i<10;i++){
+    const a=-Math.PI/2 + i*Math.PI/5, rr=i%2?r*.45:r;
+    cx[i?'lineTo':'moveTo'](x+Math.cos(a)*rr, y+Math.sin(a)*rr);
+  }
+  cx.closePath(); cx.fill();
+}
+
+/* ========================================================
+   محرك اللعبة
+======================================================== */
+const Game={
+  state:'menu', levelIdx:0, level:null, player:null,
+  keys:{left:false,right:false,axis:0},
+  hearts:3, stars:0, gems:0, totalStars:0, totalGems:0,
+  camX:0, camY:0, shake:0, time:0,
+
+  start(){
+    AudioFX.init();
+    this.levelIdx=0; this.totalStars=0; this.totalGems=0;
+    this.showLevelIntro();
+  },
+  showLevelIntro(){
+    const L=LEVELS[this.levelIdx];
+    hideAll();
+    document.getElementById('lvEmoji').textContent=L.emoji;
+    document.getElementById('lvTitle').textContent='المرحلة '+(this.levelIdx+1)+': '+L.name;
+    document.getElementById('lvDesc').textContent=L.desc;
+    show('levelOverlay');
+  },
+  beginLevel(){
+    hideAll();
+    this.loadLevel(this.levelIdx);
+    document.getElementById('hud').style.display='flex';
+    if(isTouch) document.getElementById('touch').style.display='flex';
+    this.state='play';
+  },
+  loadLevel(i){
+    const data=LEVELS[i];
+    const solids=new Set(); const stars=[]; const gems=[]; const enemies=[]; const spikes=[];
+    let spawn={x:60,y:60}, goal={x:0,y:0};
+    data.map.forEach((row,ty)=>{
+      [...row].forEach((ch,tx)=>{
+        const px=tx*TILE, py=ty*TILE;
+        if(ch==='#'||ch==='B') solids.add(tx+','+ty);
+        else if(ch==='S') stars.push({x:px+TILE/2,y:py+TILE/2,t:rnd(0,9),got:false});
+        else if(ch==='G') gems.push({x:px+TILE/2,y:py+TILE/2,t:rnd(0,9),got:false});
+        else if(ch==='E') enemies.push(new Enemy(px,py+TILE-36));
+        else if(ch==='P') spawn={x:px,y:py};
+        else if(ch==='F') goal={x:px+TILE/2,y:py+TILE/2};
+        else if(ch==='^') spikes.push({x:px,y:py});
+      });
+    });
+    this.level={data,solids,stars,gems,enemies,spikes,goal,spawn,
+      w:data.map[0].length*TILE, h:data.map.length*TILE};
+    this.player=new Player(spawn.x,spawn.y);
+    this.hearts=3; this.stars=0; this.gems=0;
+    document.getElementById('starTotal').textContent=stars.length;
+    document.getElementById('levelName').textContent=data.emoji+' '+data.name;
+    this.updateHUD();
+  },
+  updateHUD(){
+    document.getElementById('hearts').textContent='💜'.repeat(this.hearts)+'🖤'.repeat(3-this.hearts);
+    document.getElementById('starCount').textContent=this.stars;
+    document.getElementById('gemCount').textContent=this.gems;
+  },
+  hurt(){
+    if(this.player.inv>0) return;
+    this.hearts--; this.player.inv=80; this.shake=12;
+    AudioFX.hurt();
+    burst(this.player.x+17,this.player.y+20,'#ff6b9e',16,5);
+    this.updateHUD();
+    if(this.hearts<=0){ this.state='over'; hideAll(); show('overOverlay'); }
+  },
+  clearLevel(){
+    AudioFX.win();
+    this.totalStars+=this.stars; this.totalGems+=this.gems;
+    this.state='clear'; hideAll();
+    document.getElementById('clearStars').textContent=this.stars+'/'+this.level.stars.length;
+    document.getElementById('clearGems').textContent=this.gems;
+    const full=this.stars===this.level.stars.length;
+    document.getElementById('clearRank').textContent= full?'★★★': this.stars>=this.level.stars.length/2?'★★☆':'★☆☆';
+    show('clearOverlay');
+  },
+  nextLevel(){
+    this.levelIdx++;
+    if(this.levelIdx>=LEVELS.length){
+      hideAll();
+      document.getElementById('winStars').textContent=this.totalStars;
+      document.getElementById('winGems').textContent=this.totalGems;
+      show('winOverlay'); this.state='win';
+    }else this.showLevelIntro();
+  },
+  retry(){ hideAll(); this.beginLevel(); },
+  toMenu(){
+    hideAll(); show('menuOverlay'); this.state='menu';
+    document.getElementById('hud').style.display='none';
+    document.getElementById('touch').style.display='none';
+  },
+  pause(){ if(this.state==='play'){ this.state='pause'; show('pauseOverlay'); } },
+  resume(){ hideAll(); this.state='play'; },
+
+  update(){
+    if(this.state!=='play') return;
+    this.time+=.016;
+    const p=this.player, L=this.level;
+    p.update(this.keys,L);
+
+    // سقوط خارج الخريطة: خسارة قلب والعودة لنقطة البداية
+    if(p.y>L.h+200){
+      p.inv=0; this.hurt();
+      if(this.hearts>0){
+        this.player=new Player(L.spawn.x,L.spawn.y);
+        this.player.inv=60;
+      }
+      return;
+    }
+
+    // النجوم
+    L.stars.forEach(s=>{
+      if(!s.got && Math.abs(p.x+17-s.x)<32 && Math.abs(p.y+23-s.y)<34){
+        s.got=true; this.stars++; AudioFX.star();
+        burst(s.x,s.y,'#ffd98a',18,4.5); this.updateHUD();
+      }
+    });
+    // الجواهر
+    L.gems.forEach(g=>{
+      if(!g.got && Math.abs(p.x+17-g.x)<30 && Math.abs(p.y+23-g.y)<32){
+        g.got=true; this.gems++; AudioFX.gem();
+        burst(g.x,g.y,'#7ee8d4',12,4); this.updateHUD();
+      }
+    });
+    // الأعداء
+    L.enemies.forEach(e=>{
+      e.update(L);
+      if(e.dead) return;
+      const r=e.rect();
+      const hit = p.x < r.x+r.w && p.x+p.w > r.x && p.y < r.y+r.h && p.y+p.h > r.y;
+      if(hit){
+        if(p.vy>2 && p.y+p.h < r.y+r.h*.6){ // دهس من فوق
+          e.dead=true; p.vy=JUMP*.7; AudioFX.stomp();
+          burst(e.x+19,e.y+17,'#8a5fd6',20,5);
+        } else this.hurt();
+      }
+    });
+    // الأشواك
+    L.spikes.forEach(s=>{
+      if(p.x+p.w > s.x+8 && p.x < s.x+TILE-8 && p.y+p.h > s.y+TILE*.45 && p.y < s.y+TILE)
+        this.hurt();
+    });
+    // البوابة
+    if(Math.abs(p.x+17-L.goal.x)<40 && Math.abs(p.y+23-L.goal.y)<56) this.clearLevel();
+
+    // الكاميرا
+    const tx=clamp(p.x+p.w/2-W/2,0,Math.max(0,L.w-W));
+    const ty=clamp(p.y+p.h/2-H/2,-(H*.1),Math.max(0,L.h-H));
+    this.camX+=(tx-this.camX)*.1;
+    this.camY+=(ty-this.camY)*.1;
+    if(this.shake>0) this.shake--;
+
+    updateParticles();
+  },
+
+  draw(){
+    const L=this.level;
+    // السماء
+    const skyColors = L? L.data.sky : ['#2a1b4e','#150b2e'];
+    const sky=cx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,skyColors[0]); sky.addColorStop(1,skyColors[1]);
+    cx.fillStyle=sky; cx.fillRect(0,0,W,H);
+
+    // نجوم الخلفية
+    bgStars.forEach(s=>{
+      const a=.3+.6*Math.abs(Math.sin(this.time*1.5+s.tw));
+      cx.globalAlpha=a; cx.fillStyle='#fff';
+      cx.beginPath();
+      cx.arc((s.x*W*2 - this.camX*.15)%W, s.y*H, s.s,0,7); cx.fill();
+    });
+    cx.globalAlpha=1;
+
+    // القمر
+    cx.fillStyle='#f5edd8';
+    cx.beginPath(); cx.arc(W-90-this.camX*.05, 90, 34,0,7); cx.fill();
+    cx.fillStyle=skyColors[0];
+    cx.beginPath(); cx.arc(W-78-this.camX*.05, 82, 30,0,7); cx.fill();
+
+    if(!L){ drawParticles(0,0); return; }
+
+    let camX=this.camX, camY=this.camY;
+    if(this.shake>0){ camX+=rnd(-5,5); camY+=rnd(-5,5); }
+
+    // تلال بعيدة (باراللاكس)
+    cx.fillStyle=L.data.hill;
+    cx.beginPath(); cx.moveTo(0,H);
+    for(let x=0;x<=W;x+=8){
+      const wx=(x+camX*.35)*.008;
+      cx.lineTo(x, H*.62 + Math.sin(wx)*46 + Math.sin(wx*2.7)*20);
+    }
+    cx.lineTo(W,H); cx.closePath(); cx.fill();
+
+    // البلاطات
+    L.data.map.forEach((row,ty)=>{
+      [...row].forEach((ch,tx)=>{
+        const x=tx*TILE-camX, y=ty*TILE-camY;
+        if(x<-TILE||x>W||y<-TILE||y>H) return;
+        if(ch==='#'||ch==='B'){
+          cx.fillStyle=L.data.ground;
+          roundRect(x+1,y+1,TILE-2,TILE-2,ch==='B'?10:4);
+          cx.fillStyle=L.data.groundTop;
+          roundRect(x+3,y+2,TILE-6,7,3);
+        }else if(ch==='^'){
+          cx.fillStyle='#e05a7a';
+          cx.beginPath();
+          for(let i=0;i<3;i++){
+            cx.moveTo(x+i*(TILE/3), y+TILE);
+            cx.lineTo(x+i*(TILE/3)+TILE/6, y+TILE*.42);
+            cx.lineTo(x+(i+1)*(TILE/3), y+TILE);
+          }
+          cx.fill();
+        }
+      });
+    });
+
+    // البوابة
+    const g=L.goal, gx=g.x-camX, gy=g.y-camY, pul=1+Math.sin(this.time*3)*.12;
+    const gg=cx.createRadialGradient(gx,gy,5,gx,gy,44*pul);
+    gg.addColorStop(0,'rgba(255,217,138,.95)'); gg.addColorStop(.6,'rgba(255,158,196,.4)'); gg.addColorStop(1,'transparent');
+    cx.fillStyle=gg; cx.beginPath(); cx.arc(gx,gy,44*pul,0,7); cx.fill();
+    cx.fillStyle='#fff'; star5(gx,gy,13);
+
+    // النجوم والجواهر
+    L.stars.forEach(s=>{
+      if(s.got) return;
+      s.t+=.05;
+      const y=s.y-camY+Math.sin(s.t)*5;
+      cx.fillStyle='rgba(255,217,138,.25)';
+      cx.beginPath(); cx.arc(s.x-camX,y,16,0,7); cx.fill();
+      cx.fillStyle='#ffd98a'; star5(s.x-camX,y,11);
+    });
+    L.gems.forEach(gm=>{
+      if(gm.got) return;
+      gm.t+=.06;
+      const x=gm.x-camX, y=gm.y-camY+Math.sin(gm.t)*4;
+      cx.fillStyle='#7ee8d4';
+      cx.save(); cx.translate(x,y); cx.rotate(Math.sin(gm.t*.7)*.3);
+      cx.beginPath(); cx.moveTo(0,-10); cx.lineTo(8,0); cx.lineTo(0,10); cx.lineTo(-8,0);
+      cx.closePath(); cx.fill();
+      cx.fillStyle='rgba(255,255,255,.7)';
+      cx.beginPath(); cx.moveTo(0,-10); cx.lineTo(4,0); cx.lineTo(0,3); cx.lineTo(-4,0); cx.closePath(); cx.fill();
+      cx.restore();
+    });
+
+    // الأعداء واللاعبة والجزيئات
+    L.enemies.forEach(e=>e.draw(camX,camY));
+    this.player.draw(camX,camY);
+    drawParticles(camX,camY);
+  }
+};
+
+function roundRect(x,y,w,h,r){
+  cx.beginPath();
+  cx.moveTo(x+r,y);
+  cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r);
+  cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r);
+  cx.closePath(); cx.fill();
+}
+function show(id){ document.getElementById(id).classList.add('show'); }
+function hideAll(){ document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('show')); }
+
+/* ---------- التحكم ---------- */
+addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  if(e.code==='ArrowLeft'||e.code==='KeyA') Game.keys.left=true;
+  if(e.code==='ArrowRight'||e.code==='KeyD') Game.keys.right=true;
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){ e.preventDefault(); if(Game.state==='play') Game.player.jump(); }
+  if(e.code==='Escape'){ Game.state==='play'?Game.pause():Game.state==='pause'&&Game.resume(); }
+});
+addEventListener('keyup',e=>{
+  if(e.code==='ArrowLeft'||e.code==='KeyA') Game.keys.left=false;
+  if(e.code==='ArrowRight'||e.code==='KeyD') Game.keys.right=false;
+});
+document.getElementById('btnPause').onclick=()=>Game.pause();
+
+/* لمس */
+const isTouch='ontouchstart' in window;
+function bindTouch(id,down,up){
+  const el=document.getElementById(id);
+  el.addEventListener('touchstart',e=>{e.preventDefault();down();},{passive:false});
+  el.addEventListener('touchend',e=>{e.preventDefault();up&&up();},{passive:false});
+}
+bindTouch('btnJump',()=>{ if(Game.state==='play') Game.player.jump(); });
+
+/* ---------- عصا التحكم الدائرية ---------- */
+const joy=document.getElementById('joy'), knob=document.getElementById('joyKnob');
+const JOY_R=48;          // أقصى مسافة لحركة المقبض
+const DEAD=.14;          // منطقة ميتة حتى ما تتحرك البطلة بلمسة خفيفة
+let joyTouchId=null;
+
+function joyCenter(){
+  const r=joy.getBoundingClientRect();
+  return {x:r.left+r.width/2, y:r.top+r.height/2};
+}
+function joyMove(touch){
+  const c=joyCenter();
+  let dx=touch.clientX-c.x, dy=touch.clientY-c.y;
+  const dist=Math.hypot(dx,dy);
+  if(dist>JOY_R){ dx*=JOY_R/dist; dy*=JOY_R/dist; }
+  knob.style.transform=`translate(${dx}px,${dy}px)`;
+  let a=dx/JOY_R;
+  Game.keys.axis = Math.abs(a)<DEAD ? 0 : a;
+}
+function joyReset(){
+  joyTouchId=null;
+  Game.keys.axis=0;
+  knob.style.transform='translate(0,0)';
+}
+joy.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const t=e.changedTouches[0];
+  joyTouchId=t.identifier;
+  joyMove(t);
+},{passive:false});
+joy.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches) if(t.identifier===joyTouchId) joyMove(t);
+},{passive:false});
+joy.addEventListener('touchend',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches) if(t.identifier===joyTouchId) joyReset();
+},{passive:false});
+joy.addEventListener('touchcancel',joyReset,{passive:false});
+
+/* ---------- الحلقة الرئيسية ---------- */
+function loop(){
+  Game.update();
+  Game.draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
